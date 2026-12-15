@@ -10,6 +10,8 @@ import calendar
 
 from src.utils import _to_date
 
+LOADED_DATASETS = []
+
 def fetch_data(variables, start_date, end_date, times, area, output_path: Path, force_reload=False):
     """
     Fetch ERA5 data from the Copernicus Climate Data Store.
@@ -107,20 +109,25 @@ def fetch_data(variables, start_date, end_date, times, area, output_path: Path, 
     return output_path
 
 def open_era5_zip(zip_path: Path):
-    """Extract and open a CDS ZIP download."""
+    """Extract if necessary and open a CDS ZIP download."""
 
     extract_dir = zip_path.parent / f"{zip_path.stem}_extracted"
-    extract_dir.mkdir(parents=True, exist_ok=True)
 
-    with zipfile.ZipFile(zip_path, "r") as z:
-        z.extractall(extract_dir)
+    if not extract_dir.exists() or not list(extract_dir.rglob("*.nc")):
+        extract_dir.mkdir(parents=True, exist_ok=True)
+
+        with zipfile.ZipFile(zip_path, "r") as z:
+            z.extractall(extract_dir)
 
     nc_files = list(extract_dir.rglob("*.nc"))
 
     if not nc_files:
         raise FileNotFoundError(f"No NetCDF files found in {extract_dir}")
 
-    return xr.open_mfdataset(nc_files, combine="by_coords", compat="no_conflicts")
+    era5_ds = xr.open_mfdataset(nc_files, combine="by_coords", compat="no_conflicts")
+    LOADED_DATASETS.append(era5_ds)
+
+    return era5_ds
 
 def sample_era5(era5_ds, variable, lat, lon, time):
     """
@@ -208,3 +215,9 @@ def sample_era5(era5_ds, variable, lat, lon, time):
     result = spatial.interp({time_name: time}, method="linear")
 
     return float(result.values)
+
+def release_loaded_datasets():
+    """Release all loaded xarray datasets file handles"""
+    for ds in LOADED_DATASETS:
+        ds.close()
+    LOADED_DATASETS.clear()

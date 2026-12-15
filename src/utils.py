@@ -13,3 +13,7 @@ def _to_date(value):
         return date.fromisoformat(value)
 
     raise TypeError("Date must be a string (YYYY-MM-DD), datetime, or date object.")
+
+def hourly_times():
+    """Generate a list of times formatted for CDS API request for hourly data"""
+    return [f"{h:02d}:00" for h in range(24)]

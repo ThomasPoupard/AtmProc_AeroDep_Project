@@ -4,6 +4,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
 from matplotlib.animation import FuncAnimation, PillowWriter
+import cartopy.crs as ccrs
+import cartopy.feature as cfeature
 
 from src.era5 import sample_era5
 
@@ -37,6 +39,7 @@ def animate_trajectory(
     era5_ds,
     variable,
     output_path: Path,
+    backwards=False,
     interval=200,
     fps=5,
     cmap="viridis",
@@ -68,6 +71,9 @@ def animate_trajectory(
 
     output_path : Path
         Output GIF filename.
+
+    backwards : bool
+        Whether to animate the trajectory forwards or backwards
 
     interval : int
         Delay between frames in milliseconds.
@@ -175,11 +181,16 @@ def animate_trajectory(
     if frame_indices[-1] != len(trajectory_df) - 1:
         frame_indices.append(len(trajectory_df) - 1)
 
+    # Reverse animation direction if requested
+    if backwards:
+        frame_indices = frame_indices[::-1]
+
     # -------------------------------------------------
     # Create figure
     # -------------------------------------------------
 
-    fig, ax = plt.subplots(figsize=figsize)
+    fig = plt.figure(figsize=figsize)
+    ax = fig.add_subplot(1, 1, 1, projection=ccrs.PlateCarree())
 
     # Initial ERA5 field
     initial_time = trajectory_df["datetime"].iloc[0]
@@ -198,32 +209,44 @@ def animate_trajectory(
         vmax = vmin + 1
 
     norm = mcolors.Normalize(vmin=vmin, vmax=vmax)
-    mesh = ax.pcolormesh(lons, lats, values, cmap=cmap, norm=norm, shading="auto")
+    mesh = ax.pcolormesh(lons, lats, values, cmap=cmap, norm=norm, shading="auto", transform=ccrs.PlateCarree(), zorder=0)
     cbar = fig.colorbar(mesh, ax=ax, pad=0.02)
 
     if colorbar_label is None:
         colorbar_label = variable
     cbar.set_label(colorbar_label)
 
+    # Add geographical features
+    ax.add_feature(cfeature.LAND, facecolor="none", edgecolor="none", zorder=1)
+    # International borders
+    ax.add_feature(cfeature.BORDERS, linewidth=0.8, edgecolor="black", zorder=3)
+    # Coastlines
+    ax.add_feature(cfeature.COASTLINE, linewidth=0.8, edgecolor="black", zorder=3)
+
     # -------------------------------------------------
     # Trajectory objects
     # -------------------------------------------------
 
     # Complete trajectory, shown progressively
-    trail, = ax.plot([], [], color=trail_color, linewidth=trail_width, zorder=3)
+    trail, = ax.plot([], [], color=trail_color, linewidth=trail_width, zorder=4, transform=ccrs.PlateCarree(),)
 
     # Current position
-    marker = ax.scatter([], [], s=marker_size, c="red", edgecolors="white", linewidths=1.5, zorder=4)
+    marker = ax.scatter([], [], s=marker_size, c="red", edgecolors="white", linewidths=1.5, zorder=5, transform=ccrs.PlateCarree(),)
 
     # Starting point
-    ax.scatter(trajectory_df["longitude"].iloc[0], trajectory_df["latitude"].iloc[0], marker="*", s=150, color="limegreen", edgecolors="black", label="Start", zorder=5)
+    start_idx = -1 if backwards else 0
+    start_label = "Start (reverse)" if backwards else "Start"
+    ax.scatter(trajectory_df["longitude"].iloc[start_idx], trajectory_df["latitude"].iloc[start_idx], marker="*", s=150, color="limegreen", edgecolors="black", label=start_label, zorder=5, transform=ccrs.PlateCarree(),)
 
     # -------------------------------------------------
     # Axis formatting
     # -------------------------------------------------
 
-    ax.set_xlim(west, east)
-    ax.set_ylim(south, north)
+    ax.set_extent([west, east, south, north], crs=ccrs.PlateCarree())
+
+    gl = ax.gridlines(draw_labels=True, linewidth=0.5, color="gray", alpha=0.5, linestyle="--")
+    gl.top_labels = False
+    gl.right_labels = False
 
     ax.set_xlabel("Longitude (°)")
     ax.set_ylabel("Latitude (°)")
@@ -264,7 +287,7 @@ def animate_trajectory(
         mesh.set_array(current_field.values.ravel())
 
         # Update trajectory trail
-        current_trajectory = trajectory_df.iloc[:frame + 1]
+        current_trajectory = trajectory_df.iloc[frame:] if backwards else trajectory_df.iloc[:frame + 1]
         trail.set_data(current_trajectory["longitude"], current_trajectory["latitude"])
 
         # Update current position

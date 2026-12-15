@@ -2,13 +2,19 @@ import pandas as pd
 from pathlib import Path
 from datetime import timedelta
 
-def parse_hysplit(file_path: Path):
+# Mt. Helmos HAC^2 station coordinates: 37° 59′ 02.4″ N, 22° 11′ 48.8″ E
+
+def parse_hysplit(file_path: Path, duration=None):
     """
     Parse a HYSPLIT trajectory endpoint file.
 
     Parameters
     ----------
-    file_path : Path to the HYSPLIT trajectory output file.
+    file_path : Path 
+        Path to the HYSPLIT trajectory output file.
+    duration : int or float
+        Requested duration of the trajectory [h].
+        Default is maximum duration from the HYSPLIT file.
 
     Returns
     -------
@@ -145,6 +151,10 @@ def parse_hysplit(file_path: Path):
          "latitude", "longitude", "height_agl"]
         + variables
     ]
+
+    # Keep only specified duration
+    if duration: # if duration not None
+        df = df[df["age_hours"] >= -duration] # age_hours grows in the negatives, thus the minus sign
 
     metadata = {
         "number_of_grids": n_grids,
