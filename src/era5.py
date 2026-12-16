@@ -1,5 +1,3 @@
-import cdsapi
-
 import xarray as xr
 import numpy as np
 
@@ -38,11 +36,12 @@ def fetch_data(variables, start_date, end_date, times, area, output_path: Path, 
     Path
         Path to downloaded ZIP file.
     """
-
     output_path = Path(output_path)
 
     if output_path.exists() and not force_reload:
         return output_path
+    
+    import cdsapi
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
