@@ -8,8 +8,9 @@ import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 
 from src.era5 import sample_era5
+from src.cams import sample_cams
 
-def accumulate_over_trajectory(trajectory_df, era5_ds, variable):
+def accumulate_over_trajectory_era5(trajectory_df, era5_ds, variable):
     """
     Accumulate an ERA5 variable over a HYSPLIT trajectory.
 
@@ -32,6 +33,31 @@ def accumulate_over_trajectory(trajectory_df, era5_ds, variable):
     acc = 0.
     for row in trajectory_df.itertuples():
         acc += sample_era5(era5_ds=era5_ds, variable=variable, lat=row.latitude, lon=row.longitude, time=row.datetime)
+    return acc
+
+def accumulate_over_trajectory_cams(trajectory_df, cams_ds, variable):
+    """
+    Accumulate a CAMS variable over a HYSPLIT trajectory.
+
+    Parameters
+    ----------
+    trajectory_df : pandas.DataFrame
+        HYSPLIT trajectory dataframe returned by parse_hysplit().
+        Must contain datetime, latitude and longitude columns.
+    cams_ds : xarray.Dataset
+        CAMS dataset.
+    variable : str
+        Variable to sample, e.g. 'particulate_matter_2.5um' or 'pm10_sea_salt_dry'.
+
+    Returns
+    -------
+    acc : float
+        Accumulated value of the variable.
+    """
+
+    acc = 0.
+    for row in trajectory_df.itertuples():
+        acc += sample_cams(cams_ds=cams_ds, variable=variable, lat=row.latitude, lon=row.longitude, alt=row.height_agl, time=row.datetime)
     return acc
 
 def animate_trajectory(

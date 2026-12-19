@@ -2,6 +2,8 @@ import pandas as pd
 from pathlib import Path
 from datetime import timedelta
 
+from src.cams import LEVELS
+
 # Mt. Helmos HAC^2 station coordinates: 37° 59′ 02.4″ N, 22° 11′ 48.8″ E
 
 def parse_hysplit(file_path: Path, duration=None):
@@ -192,6 +194,8 @@ def get_extent_from_trajectory(trajectory_df, coord_padding=1, time_padding=1):
         Padded end date of the trajectory.
     area : list
         Padded geographic extent of the trajectory [North, West, South, East].
+    levels : levels
+        Altitude levels of the trajectory.
     """
     
     N_lat = trajectory_df["latitude"].max() + coord_padding
@@ -203,4 +207,10 @@ def get_extent_from_trajectory(trajectory_df, coord_padding=1, time_padding=1):
     start_date = trajectory_df["datetime"].min() - timedelta(days=time_padding)
     end_date = trajectory_df["datetime"].max() + timedelta(days=time_padding)
 
-    return start_date, end_date, area
+    min_alt = trajectory_df["height_agl"].min()
+    max_alt = trajectory_df["height_agl"].max()
+    min_level = max([int(level) for level in LEVELS if int(level) <= min_alt])
+    max_level = min([int(level) for level in LEVELS if int(level) >= max_alt])
+    levels = [level for level in LEVELS if min_level <= int(level) <= max_level]
+
+    return start_date, end_date, area, levels
